@@ -91,10 +91,22 @@ def run_ytdlp(args, timeout=600):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
 
+# YouTube sering menolak "pintu" (player client) bawaan dari alamat IP pusat
+# data ("Failed to extract any player response" / cek bot). Pintu lain sering
+# tetap terbuka dari IP yang sama, jadi konversi mencoba beberapa pintu
+# bergantian sampai ada yang berhasil.
+PLAYER_CLIENTS = ["android_vr", "tv", "ios", "web_safari", "mweb", "android", "web"]
+
+
+def client_args(client):
+    return ["--extractor-args", f"youtube:player_client={client}"] if client else []
+
+
 def friendly_ytdlp_error(stderr):
     s = (stderr or "").lower()
-    if "sign in to confirm" in s or "bot" in s:
-        return ("YouTube memblokir unduhan dari alamat IP server ini (cek bot). "
+    if "sign in to confirm" in s or "bot" in s or "failed to extract any player response" in s:
+        return ("YouTube memblokir unduhan dari alamat IP server ini (cek bot) — "
+                "semua pintu akses sudah dicoba dan tetap ditolak. "
                 "Coba lagi nanti, pakai server/IP lain, atau pakai Upload MP3 sebagai cadangan.")
     if "private video" in s or "video unavailable" in s or "removed" in s:
         return "Video tidak tersedia (privat, dihapus, atau dibatasi wilayah)."
@@ -134,38 +146,61 @@ def api_add():
 
     canonical = f"https://www.youtube.com/watch?v={video_id}"
 
-    # 1) Ambil metadata dulu
-    try:
-        info_proc = run_ytdlp(["--dump-single-json", "--no-playlist", "--no-warnings", canonical], timeout=120)
-    except subprocess.TimeoutExpired:
-        return jsonify({"error": "Koneksi ke YouTube kehabisan waktu saat membaca info video. Coba lagi."}), 504
-    if info_proc.returncode != 0:
-        return jsonify({"error": friendly_ytdlp_error(info_proc.stderr)}), 502
-    try:
-        info = json.loads(info_proc.stdout)
-    except Exception:
-        return jsonify({"error": "Info video dari YouTube tidak bisa dibaca. Coba lagi."}), 502
+    # 1) Ambil metadata dulu — coba tiap pintu (player client) sampai berhasil
+    info = None
+    chosen_client = None
+    last_info_error = ""
+    for client in PLAYER_CLIENTS:
+        try:
+            info_proc = run_ytdlp(["--dump-single-json", "--no-playlist", "--no-warnings",
+                                    *client_args(client), canonical], timeout=120)
+        except subprocess.TimeoutExpired:
+            last_info_error = "timeout"
+            continue
+        if info_proc.returncode != 0:
+            last_info_error = info_proc.stderr or ""
+            continue
+        try:
+            info = json.loads(info_proc.stdout)
+            chosen_client = client
+            break
+        except Exception:
+            last_info_error = "Info video dari YouTube tidak bisa dibaca."
+            continue
+    if info is None:
+        if last_info_error == "timeout":
+            return jsonify({"error": "Koneksi ke YouTube kehabisan waktu saat membaca info video. Coba lagi."}), 504
+        return jsonify({"error": friendly_ytdlp_error(last_info_error)}), 502
 
     title = info.get("title") or video_id
     artist = info.get("uploader") or info.get("channel") or ""
     duration = info.get("duration")
     thumbnail = info.get("thumbnail") or ""
 
-    # 2) Unduh audio terbaik -> MP3 192 kbps via ffmpeg
+    # 2) Unduh audio terbaik -> MP3 192 kbps via ffmpeg.
+    #    Pintu yang berhasil di langkah info dicoba pertama, lalu pintu lain.
     out_template = str(SONGS_DIR / f"{video_id}.%(ext)s")
-    try:
-        dl_proc = run_ytdlp([
-            "-f", "bestaudio/best",
-            "--extract-audio", "--audio-format", "mp3", "--audio-quality", "192K",
-            "--ffmpeg-location", FFMPEG,
-            "--no-playlist", "--no-warnings",
-            "-o", out_template,
-            canonical,
-        ], timeout=900)
-    except subprocess.TimeoutExpired:
-        return jsonify({"error": "Proses unduh/ubah terlalu lama (batas 15 menit). Coba video yang lebih pendek."}), 504
-    if dl_proc.returncode != 0:
-        return jsonify({"error": friendly_ytdlp_error(dl_proc.stderr)}), 502
+    dl_clients = [chosen_client] + [c for c in PLAYER_CLIENTS if c != chosen_client]
+    dl_proc = None
+    last_dl_error = ""
+    for client in dl_clients:
+        try:
+            dl_proc = run_ytdlp([
+                "-f", "bestaudio/best",
+                "--extract-audio", "--audio-format", "mp3", "--audio-quality", "192K",
+                "--ffmpeg-location", FFMPEG,
+                "--no-playlist", "--no-warnings",
+                *client_args(client),
+                "-o", out_template,
+                canonical,
+            ], timeout=900)
+        except subprocess.TimeoutExpired:
+            return jsonify({"error": "Proses unduh/ubah terlalu lama (batas 15 menit). Coba video yang lebih pendek."}), 504
+        if dl_proc.returncode == 0:
+            break
+        last_dl_error = dl_proc.stderr or ""
+    if dl_proc is None or dl_proc.returncode != 0:
+        return jsonify({"error": friendly_ytdlp_error(last_dl_error)}), 502
 
     mp3_path = SONGS_DIR / f"{video_id}.mp3"
     if not mp3_path.exists():

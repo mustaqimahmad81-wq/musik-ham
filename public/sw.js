@@ -1,13 +1,12 @@
-// Service worker Musik Ham.
-// - Shell aplikasi: cache 'musik-ham-v1', network-first jatuh ke cache.
-// - Lagu offline: cache 'songs-v1' (diisi HANYA saat pengguna menekan
-//   "Unduh untuk offline"). Untuk /songs/<file>: CACHE-FIRST bila salinan
-//   offline ada -> lagu tetap bisa diputar tanpa internet. Bila belum ada
-//   salinan, request diteruskan ke jaringan apa adanya (termasuk Range)
-//   dan TIDAK otomatis di-cache (menghemat penyimpanan).
-// - API (/api/) tidak pernah di-cache.
-const SHELL_CACHE = 'musik-ham-v1';
-const SONGS_CACHE = 'songs-v1';
+// Service worker Musik Ham — ONLINE-ONLY.
+// - Shell aplikasi: cache 'musik-ham-v2', network-first jatuh ke cache.
+// - Audio TIDAK di-cache sama sekali: semua lagu streaming murni dari
+//   jaringan, jadi tidak ada MP3 yang tersimpan di HP.
+// - Katalog songs.json dan audio (raw.githubusercontent.com /
+//   cdn.jsdelivr.net) selalu ke jaringan: tidak diintercept di sini.
+// - Aktivasi menghapus semua cache lama, termasuk 'musik-ham-v1'
+//   dan 'songs-v1' (bekas fitur offline).
+const SHELL_CACHE = 'musik-ham-v2';
 const SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -24,7 +23,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k => k !== SHELL_CACHE && k !== SONGS_CACHE).map(k => caches.delete(k))
+        keys.filter(k => k !== SHELL_CACHE).map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );
@@ -33,20 +32,16 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  if (url.pathname.startsWith('/api/')) return; // API selalu jaringan
 
-  // Lagu: cache-first dari salinan offline.
-  if (url.pathname.startsWith('/songs/')) {
-    e.respondWith(
-      caches.open(SONGS_CACHE)
-        .then(cache => cache.match(url.pathname, { ignoreSearch: true }))
-        .then(hit => hit || fetch(e.request)) // belum offline -> jaringan (Range tetap jalan)
-        .catch(() => fetch(e.request))
-    );
-    return;
-  }
+  // Katalog & audio selalu jaringan (streaming murni, tidak di-cache):
+  // - beda origin (GitHub raw / jsDelivr) -> jangan intercept
+  // - songs.json atau file audio apa pun -> jangan intercept
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('songs.json')) return;
+  if (url.pathname.startsWith('/songs/')) return;
+  if (url.pathname.startsWith('/api/')) return;
 
-  // Shell & aset lain: network-first, jatuh ke cache bila offline.
+  // Shell & aset se-origin lain: network-first, jatuh ke cache bila offline.
   e.respondWith(
     fetch(e.request)
       .then(res => {

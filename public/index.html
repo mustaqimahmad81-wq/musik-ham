@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Musik Ham</title>
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Musik Ham">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+:root{--bg:#121212;--card:#1a1a1a;--card2:#232323;--text:#fff;--muted:#b3b3b3;--green:#1db954;--green2:#1ed760;--border:#2a2a2a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:200px;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(#1f1f1f,#121212);padding:calc(12px + env(safe-area-inset-top)) 16px 10px}
+h1{font-size:24px;display:flex;align-items:center;gap:8px}
+h1 .dot{color:var(--green);font-size:28px}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+main{padding:8px 16px;max-width:820px;margin:0 auto}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin:12px 0}
+.panel h2{font-size:16px;margin-bottom:10px}
+.row{display:flex;gap:8px}
+input[type=text],input[type=url]{flex:1;background:#2a2a2a;border:1px solid #3a3a3a;color:#fff;border-radius:999px;padding:11px 14px;font-size:15px;min-width:0}
+button{background:var(--green);color:#000;border:none;border-radius:999px;padding:11px 18px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+button:active{background:var(--green2)}
+button.ghost{background:#2a2a2a;color:#fff}
+button:disabled{opacity:.5}
+.status{font-size:14px;margin-top:10px;min-height:20px;line-height:1.45}
+.status.ok{color:var(--green2)} .status.err{color:#ff6b6b} .status.busy{color:#ffd166}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+.chip{background:#2a2a2a;color:#fff;border:1px solid #3a3a3a;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.chip.on{background:#fff;color:#000}
+.song{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:10px;cursor:pointer}
+.song:hover,.song.playing{background:var(--card2)}
+.song img,.song .noimg{width:52px;height:52px;border-radius:6px;object-fit:cover;flex:none;background:#333;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--green)}
+.meta{flex:1;min-width:0}
+.title{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song.playing .title{color:var(--green2)}
+.iconbtn{background:none;border:none;color:var(--muted);font-size:20px;padding:6px;cursor:pointer;border-radius:50%}
+.iconbtn.fav{color:var(--green2)}
+.iconbtn:active{background:#333}
+.empty{color:var(--muted);text-align:center;padding:28px 10px;line-height:1.6}
+#player{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#181818;border-top:1px solid var(--border);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.now{display:flex;align-items:center;gap:10px}
+.now img,.now .noimg{width:44px;height:44px;border-radius:4px;object-fit:cover;background:#333;display:flex;align-items:center;justify-content:center;color:var(--green)}
+.controls{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}
+.controls .iconbtn{font-size:22px;color:#fff}
+.controls .iconbtn.small{font-size:17px;color:var(--muted)}
+.controls .iconbtn.on{color:var(--green2)}
+#playBtn{background:#fff;color:#000;width:52px;height:52px;border-radius:50%;font-size:22px;display:flex;align-items:center;justify-content:center;padding:0}
+.seek{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
+input[type=range]{flex:1;accent-color:var(--green);height:24px}
+.vol{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.vol input{max-width:130px}
+.hidden{display:none}
+.plbar{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+select{background:#2a2a2a;color:#fff;border:1px solid #3a3a3a;border-radius:999px;padding:9px 12px;font-size:13px}
+.small{font-size:12px;color:var(--muted);line-height:1.5;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot">♪</span> Musik Ham</h1>
+  <div class="sub">Perpustakaan musik pribadi — putar di latar belakang &amp; layar kunci</div>
+</header>
+<main>
+  <section class="panel">
+    <h2>➕ Tambah lagu dari YouTube</h2>
+    <div class="row">
+      <input type="url" id="ytUrl" placeholder="Tempel link YouTube di sini…" inputmode="url">
+      <button id="addBtn">Tambah</button>
+    </div>
+    <div class="status" id="addStatus"></div>
+    <p class="small">Hanya untuk lagu milik sendiri / bebas lisensi. Proses bisa 10 detik – beberapa menit tergantung panjang lagu &amp; kecepatan server.</p>
+  </section>
+
+  <section class="panel">
+    <h2>⬆️ Upload MP3 / M4A (cadangan)</h2>
+    <div class="row">
+      <input type="file" id="upFile" accept=".mp3,.m4a,audio/mpeg,audio/mp4" style="flex:1;color:var(--muted)">
+      <button id="upBtn" class="ghost">Upload</button>
+    </div>
+    <div class="status" id="upStatus"></div>
+  </section>
+
+  <section class="panel">
+    <h2>🎵 Playlist</h2>
+    <div class="plbar">
+      <select id="plSelect"><option value="">— Pilih playlist —</option></select>
+      <button class="ghost" id="plViewBtn">Lihat</button>
+    </div>
+    <div class="plbar">
+      <input type="text" id="plName" placeholder="Nama playlist baru…">
+      <button class="ghost" id="plCreateBtn">Buat</button>
+      <button class="ghost" id="plAddBtn">+ Lagu yang diputar ke playlist terpilih</button>
+    </div>
+    <div class="status" id="plStatus"></div>
+  </section>
+
+  <div class="row" style="margin-top:14px">
+    <input type="text" id="search" placeholder="🔎 Cari lagu atau penyanyi…">
+  </div>
+  <div class="filters">
+    <span class="chip on" data-filter="all">Semua</span>
+    <span class="chip" data-filter="fav">❤️ Favorit</span>
+    <span class="chip" data-filter="playlist">🎵 Playlist terpilih</span>
+    <span class="chip" data-filter="offline">📥 Offline</span>
+  </div>
+  <p class="small">📥 <b>Offline:</b> tekan tombol ⬇️ di lagu untuk menyimpannya di HP — lagu bertanda "Offline ✓" bisa diputar tanpa internet. Catatan jujur iOS: penyimpanan aplikasi web bisa dibersihkan Safari bila lama tidak dibuka atau penyimpanan HP penuh, jadi salinan offline tidak dijamin permanen seperti aplikasi App Store.</p>
+
+  <div id="list"></div>
+  <div id="empty" class="empty hidden">Belum ada lagu.<br>Tempel link YouTube di atas, atau upload file MP3.</div>
+</main>
+
+<div id="player">
+  <div class="now">
+    <div class="noimg" id="nowImgWrap">♪</div>
+    <div class="meta">
+      <div class="title" id="nowTitle">Belum ada lagu diputar</div>
+      <div class="artist" id="nowArtist">Pilih lagu dari daftar</div>
+    </div>
+    <button class="iconbtn" id="nowFav" title="Favorit">♡</button>
+  </div>
+  <div class="seek">
+    <span id="cur">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0">
+    <span id="dur">0:00</span>
+  </div>
+  <div class="controls">
+    <button class="iconbtn small" id="shuffleBtn" title="Acak">🔀</button>
+    <button class="iconbtn" id="prevBtn" title="Sebelumnya">⏮</button>
+    <button id="playBtn" title="Putar / Jeda">▶</button>
+    <button class="iconbtn" id="nextBtn" title="Berikutnya">⏭</button>
+    <button class="iconbtn small" id="repeatBtn" title="Ulangi">🔁</button>
+  </div>
+  <div class="vol"><span>🔊</span><input type="range" id="vol" min="0" max="100" value="100"></div>
+</div>
+
+<audio id="audio" preload="metadata" playsinline></audio>
+
+<script>
+const $ = s => document.querySelector(s);
+const audio = $('#audio');
+let songs = [];
+let queue = [];
+let currentIdx = -1;
+let filter = 'all';
+let shuffle = false;
+let repeat = 'off';
+let favs = new Set(JSON.parse(localStorage.getItem('mh_favs')||'[]'));
+let playlists = JSON.parse(localStorage.getItem('mh_playlists')||'{}');
+let offlineIds = new Set(JSON.parse(localStorage.getItem('mh_offline_ids')||'[]'));
+const SONGS_CACHE = 'songs-v1';
+
+function saveLocal(){ localStorage.setItem('mh_favs', JSON.stringify([...favs])); localStorage.setItem('mh_playlists', JSON.stringify(playlists)); localStorage.setItem('mh_offline_ids', JSON.stringify([...offlineIds])); }
+
+// --- Offline: salinan MP3 disimpan di Cache Storage 'songs-v1' ---
+// Dipilih daripada IndexedDB-blob karena service worker bisa menyajikan
+// file cache langsung sebagai respons audio (putar + Media Session jalan
+// apa adanya, tanpa URL blob), dan Safari iOS mendukungnya di PWA.
+async function refreshOfflineState(){
+  try{
+    const cache = await caches.open(SONGS_CACHE);
+    const keys = await cache.keys();
+    const paths = new Set(keys.map(r => new URL(r.url).pathname));
+    offlineIds = new Set([...offlineIds].filter(id => {
+      const s = songs.find(x=>x.id===id); return s && paths.has(s.file);
+    }));
+    // Lagu yang file-nya ada di cache tapi belum tercatat (mis. data localStorage ke-reset)
+    songs.forEach(s=>{ if(paths.has(s.file)) offlineIds.add(s.id); });
+    saveLocal();
+  }catch(e){}
+}
+async function downloadOffline(id, btn){
+  const s = songs.find(x=>x.id===id); if(!s) return;
+  if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
+  try{
+    const res = await fetch(s.file);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const cache = await caches.open(SONGS_CACHE);
+    await cache.put(s.file, res.clone());
+    // Pastikan blob terbaca penuh sebelum dinyatakan tersimpan
+    const check = await cache.match(s.file);
+    if(!check) throw new Error('verifikasi cache gagal');
+    offlineIds.add(id); saveLocal(); render();
+  }catch(e){ alert('Gagal menyimpan offline: '+e.message); if(btn){ btn.disabled=false; btn.textContent='⬇️'; } }
+}
+async function removeOffline(id){
+  const s = songs.find(x=>x.id===id); if(!s) return;
+  try{ const cache = await caches.open(SONGS_CACHE); await cache.delete(s.file); }catch(e){}
+  offlineIds.delete(id); saveLocal(); render();
+}
+function fmt(sec){ if(sec==null||isNaN(sec)) return '0:00'; sec=Math.floor(sec); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
+function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+
+async function loadSongs(){
+  try{
+    const r = await fetch('/api/songs'); const j = await r.json(); songs = j.songs||[];
+    // Snapshot metadata lokal: saat offline, daftar lagu tetap tampil.
+    localStorage.setItem('mh_library_snapshot', JSON.stringify(songs));
+  }catch(e){
+    // Offline / server mati -> pakai snapshot terakhir
+    try{ songs = JSON.parse(localStorage.getItem('mh_library_snapshot')||'[]'); }catch(_){ songs = []; }
+  }
+  await refreshOfflineState();
+  refreshPlaylistSelect(); render();
+}
+function visibleSongs(){
+  const q = $('#search').value.trim().toLowerCase();
+  let list = songs;
+  if(filter==='fav') list = list.filter(s=>favs.has(s.id));
+  if(filter==='offline') list = list.filter(s=>offlineIds.has(s.id));
+  if(filter==='playlist'){
+    const name = $('#plSelect').value;
+    const ids = name ? (playlists[name]||[]) : [];
+    list = list.filter(s=>ids.includes(s.id));
+  }
+  if(q) list = list.filter(s=>(s.title+' '+(s.artist||'')).toLowerCase().includes(q));
+  return list;
+}
+function render(){
+  queue = visibleSongs();
+  const box = $('#list'); box.innerHTML='';
+  $('#empty').classList.toggle('hidden', queue.length>0);
+  const cur = currentSong();
+  queue.forEach((s,i)=>{
+    const div = document.createElement('div');
+    div.className = 'song' + (cur && cur.id===s.id ? ' playing':'');
+    div.innerHTML = (s.thumbnail ? `<img src="${esc(s.thumbnail)}" alt="" loading="lazy">` : `<div class="noimg">♪</div>`)
+      + `<div class="meta"><div class="title">${esc(s.title)}</div><div class="artist">${esc(s.artist||'')} ${s.duration? '• '+fmt(s.duration):''}${offlineIds.has(s.id)?' • <span style="color:var(--green2)">Offline ✓</span>':''}</div></div>`
+      + (offlineIds.has(s.id)
+          ? `<button class="iconbtn" data-offdel="${s.id}" title="Hapus salinan offline" style="color:var(--green2)">✓</button>`
+          : `<button class="iconbtn" data-off="${s.id}" title="Unduh untuk offline">⬇️</button>`)
+      + `<button class="iconbtn ${favs.has(s.id)?'fav':''}" data-fav="${s.id}" title="Favorit">${favs.has(s.id)?'❤️':'♡'}</button>`
+      + `<button class="iconbtn" data-del="${s.id}" title="Hapus">🗑</button>`;
+    div.addEventListener('click', e=>{
+      if(e.target.closest('[data-fav]')||e.target.closest('[data-del]')||e.target.closest('[data-off]')||e.target.closest('[data-offdel]')) return;
+      playAt(i);
+    });
+    box.appendChild(div);
+  });
+  box.querySelectorAll('[data-off]').forEach(b=>b.addEventListener('click',()=>downloadOffline(b.dataset.off, b)));
+  box.querySelectorAll('[data-offdel]').forEach(b=>b.addEventListener('click',()=>{ if(confirm('Hapus salinan offline lagu ini dari HP? Lagunya tetap ada di server.')) removeOffline(b.dataset.offdel); }));
+  box.querySelectorAll('[data-fav]').forEach(b=>b.addEventListener('click',()=>toggleFav(b.dataset.fav)));
+  box.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>delSong(b.dataset.del)));
+}
+function currentSong(){ return currentIdx>=0 && currentIdx<queue.length ? queue[currentIdx] : null; }
+
+function playAt(i){
+  if(i<0||i>=queue.length) return;
+  currentIdx = i;
+  const s = queue[i];
+  audio.src = s.file;
+  audio.play().catch(()=>{});
+  updateNow(); render();
+}
+function updateNow(){
+  const s = currentSong();
+  $('#nowTitle').textContent = s ? s.title : 'Belum ada lagu diputar';
+  $('#nowArtist').textContent = s ? (s.artist||'') : 'Pilih lagu dari daftar';
+  const wrap = $('#nowImgWrap');
+  if(s && s.thumbnail){ wrap.outerHTML = `<img id="nowImgWrap" src="${esc(s.thumbnail)}" alt="">`; }
+  else { wrap.outerHTML = `<div class="noimg" id="nowImgWrap">♪</div>`; }
+  $('#nowFav').textContent = s && favs.has(s.id) ? '❤️' : '♡';
+  if('mediaSession' in navigator && s){
+    const art = s.thumbnail ? [{src:s.thumbnail, sizes:'512x512', type:'image/jpeg'}] : [{src:'/icons/icon-512.png', sizes:'512x512', type:'image/png'}];
+    navigator.mediaSession.metadata = new MediaMetadata({title:s.title, artist:s.artist||'', album:'Musik Ham', artwork:art});
+  }
+}
+function toggleFav(id){
+  favs.has(id) ? favs.delete(id) : favs.add(id);
+  saveLocal(); render(); updateNow();
+}
+async function delSong(id){
+  const s = songs.find(x=>x.id===id);
+  if(!confirm('Hapus lagu "'+(s?s.title:id)+'" dari perpustakaan?')) return;
+  await fetch('/api/songs/'+id, {method:'DELETE'});
+  favs.delete(id); saveLocal(); loadSongs();
+}
+function next(auto){
+  if(!queue.length) return;
+  if(auto && repeat==='one'){ audio.currentTime=0; audio.play(); return; }
+  let i;
+  if(shuffle && queue.length>1){ do{ i=Math.floor(Math.random()*queue.length);}while(i===currentIdx); }
+  else i = currentIdx+1;
+  if(i>=queue.length){ if(auto && repeat!=='all') { audio.pause(); return; } i=0; }
+  playAt(i);
+}
+function prev(){
+  if(audio.currentTime>3){ audio.currentTime=0; return; }
+  let i = currentIdx-1; if(i<0) i=queue.length-1;
+  playAt(i);
+}
+
+$('#playBtn').addEventListener('click', ()=>{
+  if(!currentSong() && queue.length){ playAt(0); return; }
+  audio.paused ? audio.play() : audio.pause();
+});
+$('#nextBtn').addEventListener('click', ()=>next(false));
+$('#prevBtn').addEventListener('click', prev);
+$('#nowFav').addEventListener('click', ()=>{ const s=currentSong(); if(s) toggleFav(s.id); });
+$('#shuffleBtn').addEventListener('click', e=>{ shuffle=!shuffle; e.currentTarget.classList.toggle('on',shuffle); });
+$('#repeatBtn').addEventListener('click', e=>{
+  repeat = repeat==='off' ? 'all' : repeat==='all' ? 'one' : 'off';
+  e.currentTarget.classList.toggle('on', repeat!=='off');
+  e.currentTarget.textContent = repeat==='one' ? '🔂' : '🔁';
+});
+$('#vol').addEventListener('input', e=>{ audio.volume = e.target.value/100; });
+$('#seek').addEventListener('input', e=>{ if(audio.duration) audio.currentTime = audio.duration * e.target.value/1000; });
+audio.addEventListener('play', ()=>{ $('#playBtn').textContent='⏸'; if('mediaSession' in navigator) navigator.mediaSession.playbackState='playing'; });
+audio.addEventListener('pause', ()=>{ $('#playBtn').textContent='▶'; if('mediaSession' in navigator) navigator.mediaSession.playbackState='paused'; });
+audio.addEventListener('timeupdate', ()=>{
+  $('#cur').textContent = fmt(audio.currentTime);
+  if(audio.duration) $('#seek').value = Math.round(audio.currentTime/audio.duration*1000);
+});
+audio.addEventListener('loadedmetadata', ()=>{ $('#dur').textContent = fmt(audio.duration); });
+audio.addEventListener('ended', ()=>next(true));
+
+if('mediaSession' in navigator){
+  navigator.mediaSession.setActionHandler('play', ()=>audio.play());
+  navigator.mediaSession.setActionHandler('pause', ()=>audio.pause());
+  navigator.mediaSession.setActionHandler('previoustrack', prev);
+  navigator.mediaSession.setActionHandler('nexttrack', ()=>next(false));
+  try{ navigator.mediaSession.setActionHandler('seekto', d=>{ if(d.seekTime!=null) audio.currentTime=d.seekTime; }); }catch(e){}
+}
+
+document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click', ()=>{
+  document.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on'); filter = c.dataset.filter; render();
+}));
+$('#search').addEventListener('input', render);
+
+$('#addBtn').addEventListener('click', async ()=>{
+  const url = $('#ytUrl').value.trim(); const st = $('#addStatus');
+  if(!url){ st.textContent='Tempel dulu link YouTube-nya.'; st.className='status err'; return; }
+  $('#addBtn').disabled = true;
+  st.textContent='⏳ Sedang mengunduh & mengubah jadi MP3… tunggu ya, jangan tutup halaman ini.'; st.className='status busy';
+  try{
+    const r = await fetch('/api/add', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error||'Gagal menambahkan lagu.');
+    st.textContent = '✅ ' + (j.message||'Berhasil.') + ' "' + j.song.title + '"'; st.className='status ok';
+    $('#ytUrl').value=''; await loadSongs();
+  }catch(e){ st.textContent='❌ '+e.message; st.className='status err'; }
+  $('#addBtn').disabled = false;
+});
+
+$('#upBtn').addEventListener('click', async ()=>{
+  const f = $('#upFile').files[0]; const st = $('#upStatus');
+  if(!f){ st.textContent='Pilih dulu filenya.'; st.className='status err'; return; }
+  $('#upBtn').disabled = true; st.textContent='⏳ Sedang mengunggah…'; st.className='status busy';
+  try{
+    const fd = new FormData(); fd.append('file', f);
+    const r = await fetch('/api/upload', {method:'POST', body:fd});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error||'Gagal mengunggah.');
+    st.textContent='✅ Berhasil: "'+j.song.title+'"'; st.className='status ok';
+    $('#upFile').value=''; await loadSongs();
+  }catch(e){ st.textContent='❌ '+e.message; st.className='status err'; }
+  $('#upBtn').disabled = false;
+});
+
+function refreshPlaylistSelect(){
+  const sel = $('#plSelect'); const cur = sel.value;
+  sel.innerHTML = '<option value="">— Pilih playlist —</option>' + Object.keys(playlists).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(playlists[cur]) sel.value = cur;
+}
+$('#plCreateBtn').addEventListener('click', ()=>{
+  const n = $('#plName').value.trim(); const st=$('#plStatus');
+  if(!n){ st.textContent='Isi dulu nama playlist-nya.'; st.className='status err'; return; }
+  if(!playlists[n]) playlists[n]=[];
+  saveLocal(); refreshPlaylistSelect(); $('#plSelect').value=n; $('#plName').value='';
+  st.textContent='✅ Playlist "'+n+'" dibuat.'; st.className='status ok';
+});
+$('#plAddBtn').addEventListener('click', ()=>{
+  const n = $('#plSelect').value; const s = currentSong(); const st=$('#plStatus');
+  if(!n){ st.textContent='Pilih dulu playlist-nya.'; st.className='status err'; return; }
+  if(!s){ st.textContent='Putar dulu lagu yang mau dimasukkan.'; st.className='status err'; return; }
+  if(!playlists[n].includes(s.id)) playlists[n].push(s.id);
+  saveLocal(); st.textContent='✅ "'+s.title+'" masuk playlist "'+n+'".'; st.className='status ok';
+});
+$('#plViewBtn').addEventListener('click', ()=>{
+  document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on', x.dataset.filter==='playlist'));
+  filter='playlist'; render();
+});
+
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
+loadSongs();
+</script>
+</body>
+</html>

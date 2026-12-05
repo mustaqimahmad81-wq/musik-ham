@@ -1,0 +1,13 @@
+# Blueprint Render — backend + frontend satu layanan (same-origin).
+# CATATAN: disk Render/Railway gratis bersifat ephemeral — folder data/
+# (library.json + file MP3) HILANG saat layanan restart/redeploy.
+# Untuk penyimpanan tetap: pasang Persistent Disk (Render berbayar)
+# atau pindah ke VPS. Lihat README.md.
+services:
+  - type: web
+    name: musik-ham
+    runtime: docker
+    plan: free
+    envVars:
+      - key: PORT
+        value: 10000
